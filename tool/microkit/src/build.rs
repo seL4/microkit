@@ -233,8 +233,24 @@ pub fn build_system(
                 // The kernel relies on the initial task region being allocated above the kernel
                 // boot/ELF region, so we have the end of the kernel boot region as the lower
                 // bound for allocating the reserved region.
+                //
+                // In the case where the initial task is quite large, it is possible for the initial
+                // task's final location to reach into the loaded image (i.e., initial task is
+                // larger than the gap between the kernel boot end and the loader). In this case,
+                // the loader could overwrite its own payload during copying.
+                let mut initial_task_lower_bound = kernel_boot_region.end;
+                if let Ok(loader_elf) = ElfFile::from_path(&elf_path) {
+                    let loader_start = loader_elf.entry;
+                    // If initial task can reach loader, start initial task after loader
+                    if kernel_boot_region.end <= loader_start
+                        && kernel_boot_region.end + initial_task_size > loader_start
+                    {
+                        initial_task_lower_bound = loader_start + 1;
+                    }
+                }
+
                 let initial_task_phys_base =
-                    available_memory.allocate_from(initial_task_size, kernel_boot_region.end);
+                    available_memory.allocate_from(initial_task_size, initial_task_lower_bound);
 
                 let Some(initial_task_phys_base) = initial_task_phys_base else {
                     // Unlikely to happen on Microkit-supported platforms with multi gigabytes memory.
