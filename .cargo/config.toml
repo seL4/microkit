@@ -1,6 +1,10 @@
 # Copyright 2024, UNSW
 # SPDX-License-Identifier: BSD-2-Clause
 
+[build]
+# Keep source paths stable with the minimum supported Cargo version.
+rustc-wrapper = "./build-helpers/rustc-remap.sh"
+
 ## Microkit Tool ##
 [target.aarch64-unknown-linux-musl]
 rustflags = ["-Clinker=rust-lld"]

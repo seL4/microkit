@@ -47,6 +47,8 @@ else ifeq ($(ARCH),x86_64)
 	ARCH_DIR := x86_64
 endif
 
+include ../build-helpers/remap.mk
+
 CFLAGS := -std=gnu11 \
 		  -g -O3 -nostdlib \
 		  -ffreestanding \
@@ -54,7 +56,7 @@ CFLAGS := -std=gnu11 \
 		  -Wall $(CFLAGS_TOOLCHAIN) \
 		  -Wno-unused-function -Werror \
 		  -Iinclude -I$(SEL4_SDK)/include \
-		  $(CFLAGS_ARCH)
+		  $(CFLAGS_ARCH) $(CC_PREFIX_MAP)
 
 LIBS := libmicrokit.a
 OBJS := main.o crt0.o dbg.o
@@ -63,7 +65,7 @@ $(BUILD_DIR)/%.o : src/$(ARCH_DIR)/%.S
 	$(CC) -x assembler-with-cpp -c $(CFLAGS) $< -o $@
 
 $(BUILD_DIR)/%.o : src/$(ARCH_DIR)/%.s
-	$(AS) -c -g $(ASM_FLAGS) $< -o $@
+	$(AS) -c -g $(ASM_FLAGS) $(AS_PREFIX_MAP) $< -o $@
 
 $(BUILD_DIR)/%.o : src/%.c
 	$(CC) -c $(CFLAGS) $< -o $@
