@@ -139,6 +139,19 @@ See the help menu of `build_sdk.py` for configuring how the SDK is built:
 
 During the build process, the seL4 kernel is built from source for each board.
 
+### Finding SDK sources in GDB
+
+The SDK build remaps the Microkit and seL4 checkout paths to `/microkit` and
+`/sel4`. To show the source in GDB, map these prefixes back to the checkouts
+used to build the SDK:
+
+```gdb
+set substitute-path /microkit /path/to/microkit
+set substitute-path /sel4 /path/to/seL4
+```
+
+See [Specifying Source Directories](https://sourceware.org/gdb/current/onlinedocs/gdb.html/Source-Path.html).
+
 ## Using the SDK
 
 After building the SDK you probably want to build a system!

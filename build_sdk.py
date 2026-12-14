@@ -24,6 +24,7 @@ import platform as host_platform
 from enum import IntEnum
 import json
 import subprocess
+import shlex
 
 from typing import Any, Dict, Union, List, Tuple, Optional
 
@@ -683,10 +684,12 @@ def build_sel4(
     config_str = " ".join(config_strs)
 
     target_triple = f"{board.arch.target_triple()}"
+    cmake_include = Path(__file__).resolve().parent / "build-helpers" / "remap.cmake"
 
     cmd = (
         f"cmake -GNinja -DCMAKE_INSTALL_PREFIX={sel4_install_dir.absolute()} "
         f" -DPYTHON3={executable} "
+        f"-DCMAKE_PROJECT_seL4_INCLUDE={shlex.quote(str(cmake_include))} "
         f" {config_str} "
         f"-S {sel4_dir.absolute()} -B {sel4_build_dir.absolute()}")
 
