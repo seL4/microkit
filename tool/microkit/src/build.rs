@@ -19,7 +19,7 @@ use crate::{
         packaging::pack_spec_into_initial_task,
     },
     elf::ElfFile,
-    loader::Loader,
+    loader::{loader_image_size, Loader},
     report::write_report,
     sdf::{SysMemoryRegion, SysMemoryRegionPaddr, SystemDescription},
     sdk::Sdk,
@@ -233,6 +233,26 @@ pub fn build_system(
                 // The kernel relies on the initial task region being allocated above the kernel
                 // boot/ELF region, so we have the end of the kernel boot region as the lower
                 // bound for allocating the reserved region.
+                let loader_elf = ElfFile::from_path(&loader_elf_path).unwrap_or_else(|e| {
+                    eprintln!(
+                        "ERROR: failed to parse loader ELF ({}): {}",
+                        loader_elf_path.display(),
+                        e
+                    );
+                    std::process::exit(1);
+                });
+
+                let loader_start = loader_elf.entry;
+                let loader_size = loader_image_size(
+                    loader_elf.loadable_segments()[0], // loader ELF only has 1 loadable segment
+                    kernel_elf_maybe.as_ref().unwrap(),
+                    &capdl_initialiser.elf,
+                );
+                available_memory.remove_region(
+                    loader_start,
+                    round_up(loader_start + loader_size, kernel_config.minimum_page_size), // ensure page-aligned
+                );
+
                 let initial_task_phys_base =
                     available_memory.allocate_from(initial_task_size, kernel_boot_region.end);
 
@@ -241,6 +261,9 @@ pub fn build_system(
                     // But printing a helpful error in case we do run into this problem.
                     eprintln!(
                         "ERROR: cannot allocate memory for the initialiser, contiguous physical memory region of size {} not found", human_size_strict(initial_task_size)
+                    );
+                    eprintln!(
+                        "ERROR: the initialiser cannot overlap the loader at 0x{loader_start:x}"
                     );
                     eprintln!("ERROR: physical memory regions the initialiser can be placed at:");
                     for region in available_memory.regions {

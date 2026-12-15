@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: BSD-2-Clause
 //
-use crate::elf::{ElfFile, ElfSegmentData};
+use crate::elf::{ElfFile, ElfSegment, ElfSegmentData};
 use crate::sel4::{Arch, Config};
 use crate::uimage::uimage_serialise;
 use crate::util::{mb, round_up, struct_to_bytes};
@@ -302,6 +302,26 @@ fn check_non_overlapping(regions: &Vec<(u64, &[u8])>) {
 
         checked.push((*base, end));
     }
+}
+
+/// Returns the number of bytes occupied by the loader
+pub fn loader_image_size(
+    loader_segment: &ElfSegment,
+    kernel_elf: &ElfFile,
+    initial_task_elf: &ElfFile,
+) -> u64 {
+    let mut size = loader_segment.mem_size() + std::mem::size_of::<LoaderHeader64>() as u64;
+
+    let region_size = std::mem::size_of::<LoaderRegion64>() as u64;
+
+    for segment in kernel_elf.loadable_segments() {
+        size += segment.mem_size() + region_size;
+    }
+    for segment in initial_task_elf.loadable_segments() {
+        size += segment.mem_size() + region_size;
+    }
+
+    size
 }
 
 #[repr(C)]
