@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: BSD-2-Clause
 //
-use crate::elf::{ElfFile, ElfSegmentData};
+use crate::elf::{ElfFile, ElfSegment, ElfSegmentData};
 use crate::sel4::{Arch, Config};
 use crate::uimage::uimage_serialise;
 use crate::util::{mb, round_up, struct_to_bytes};
@@ -304,39 +304,24 @@ fn check_non_overlapping(regions: &Vec<(u64, &[u8])>) {
     }
 }
 
-/// Returns the number of bytes the loader occupies in memory once it has been loaded at its entry point.
+/// Returns the number of bytes occupied by the loader
 pub fn loader_image_size(
-    loader_elf: &ElfFile,
+    loader_segment: &ElfSegment,
     kernel_elf: &ElfFile,
     initial_task_elf: &ElfFile,
 ) -> u64 {
-    let image_size = loader_elf
-        .segments
-        .iter()
-        .find(|segment| segment.loadable)
-        .expect("Did not find loadable segment")
-        .data()
-        .len() as u64;
+    let mut size = loader_segment.mem_size() + std::mem::size_of::<LoaderHeader64>() as u64;
 
-    let kernel_regions = kernel_elf
-        .segments
-        .iter()
-        .filter(|segment| segment.loadable)
-        .map(|segment| segment.data().len() as u64);
-    let initial_task_regions = initial_task_elf
-        .loadable_segments()
-        .into_iter()
-        .filter(|segment| segment.mem_size() > 0)
-        .map(|segment| segment.data().len() as u64);
+    let region_size = std::mem::size_of::<LoaderRegion64>() as u64;
 
-    let (num_regions, region_data_size) = kernel_regions
-        .chain(initial_task_regions)
-        .fold((0, 0), |(n, total), size| (n + 1, total + size));
+    for segment in kernel_elf.loadable_segments() {
+        size += segment.mem_size() + region_size;
+    }
+    for segment in initial_task_elf.loadable_segments() {
+        size += segment.mem_size() + region_size;
+    }
 
-    image_size
-        + std::mem::size_of::<LoaderHeader64>() as u64
-        + num_regions * std::mem::size_of::<LoaderRegion64>() as u64
-        + region_data_size
+    size
 }
 
 #[repr(C)]
@@ -512,7 +497,10 @@ impl<'a> Loader<'a> {
             ui_p_reg_start + (initial_task_vaddr_range.end - initial_task_vaddr_range.start);
         assert!(ui_p_reg_end > ui_p_reg_start);
 
-        check_non_overlapping(&regions);
+        // This clone isn't too bad as it is just a Vec<(u64, &[u8])>
+        let mut all_regions_with_loader = regions.clone();
+        all_regions_with_loader.push((image_vaddr, &loader_image));
+        check_non_overlapping(&all_regions_with_loader);
 
         let mut region_metadata = Vec::new();
         let mut offset: u64 = 0;
@@ -541,20 +529,6 @@ impl<'a> Loader<'a> {
             v_entry: inittask_v_entry,
             num_regions: regions.len() as u64,
         };
-
-        // The loader copies every region out of its own image, so no region may land anywhere
-        // inside the loader's full in-memory footprint (code, data, .bss, header and payload),
-        // otherwise the loader overwrites itself while copying.
-        let loader_end = image_vaddr + loader_image.len() as u64 + size;
-        for (base, data) in &regions {
-            let end = base + data.len() as u64;
-            if !(end <= image_vaddr || *base >= loader_end) {
-                eprintln!(
-                    "ERROR: region [0x{base:x}..0x{end:x}) overlaps the loader image [0x{image_vaddr:x}..0x{loader_end:x})"
-                );
-                std::process::exit(1);
-            }
-        }
 
         Loader {
             arch: config.arch,
