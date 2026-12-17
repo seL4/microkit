@@ -94,7 +94,7 @@ pub fn patch_symbols(
         let elf_obj = &mut pd_elf_files[pd_global_idx];
 
         let name = pd.name.as_bytes();
-        let name_length = min(name.len(), PD_MAX_NAME_LENGTH);
+        let name_length = min(name.len(), PD_MAX_NAME_LENGTH - 1);
         elf_obj
             .write_symbol("microkit_name", &name[..name_length])
             .unwrap();
