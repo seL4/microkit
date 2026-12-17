@@ -985,7 +985,7 @@ The `protection_domain` element describes a protection domain.
 
 It supports the following attributes:
 
-* `name`: A unique name for the protection domain
+* `name`: A unique name for the protection domain of up to 63 bytes.
 * `priority`: The priority of the protection domain (integer 0 to 254). Defaults to 0.
 * `budget`: (optional) The PD's budget in microseconds; defaults to 1,000.
 * `period`: (optional) The PD's period in microseconds; must not be smaller than the budget; defaults to the budget.
@@ -1075,7 +1075,7 @@ On x86-64, a PD with a VCPU cannot have child PDs.
 
 The `virtual_machine` element has the following attribute:
 
-* `name`: A unique name for the virtual machine
+* `name`: A unique name for the virtual machine of up to 63 bytes.
 
 On ARM, it supports the following additional attributes:
 
